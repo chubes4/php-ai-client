@@ -75,6 +75,7 @@ class ModelConfigTest extends TestCase
         $this->assertNull($config->getOutputMediaAspectRatio());
         $this->assertNull($config->getOutputSpeechVoice());
         $this->assertNull($config->getDimensions());
+        $this->assertNull($config->getInputLanguage());
         $this->assertEquals([], $config->getCustomOptions());
     }
 
@@ -224,6 +225,7 @@ class ModelConfigTest extends TestCase
             ModelConfig::KEY_OUTPUT_MEDIA_ORIENTATION,
             ModelConfig::KEY_OUTPUT_MEDIA_ASPECT_RATIO,
             ModelConfig::KEY_OUTPUT_SPEECH_VOICE,
+            ModelConfig::KEY_INPUT_LANGUAGE,
             ModelConfig::KEY_DIMENSIONS,
             ModelConfig::KEY_CUSTOM_OPTIONS
         ];
@@ -253,6 +255,20 @@ class ModelConfigTest extends TestCase
         $this->assertEquals(2.0, $schema['properties'][ModelConfig::KEY_TEMPERATURE]['maximum']);
         $this->assertEquals(0.0, $schema['properties'][ModelConfig::KEY_TOP_P]['minimum']);
         $this->assertEquals(1.0, $schema['properties'][ModelConfig::KEY_TOP_P]['maximum']);
+    }
+
+    /**
+     * Tests that the input language rejects locale tags.
+     *
+     * @since n.e.x.t
+     *
+     * @return void
+     */
+    public function testInputLanguageRejectsLocaleTags(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('lowercase two-letter ISO 639-1 code');
+        ModelConfig::fromArray([ModelConfig::KEY_INPUT_LANGUAGE => 'en-US']);
     }
 
     /**
@@ -491,6 +507,7 @@ class ModelConfigTest extends TestCase
         $original->setOutputMediaAspectRatio('1:1');
         $original->setOutputSpeechVoice('shimmer');
         $original->setDimensions(256);
+        $original->setInputLanguage('en');
         $original->setCustomOptions(['test' => 'value']);
 
         $array = $original->toArray();
@@ -506,6 +523,7 @@ class ModelConfigTest extends TestCase
         $this->assertEquals($original->getOutputMediaAspectRatio(), $restored->getOutputMediaAspectRatio());
         $this->assertEquals($original->getOutputSpeechVoice(), $restored->getOutputSpeechVoice());
         $this->assertEquals($original->getDimensions(), $restored->getDimensions());
+        $this->assertSame('en', $restored->getInputLanguage());
         $this->assertEquals($original->getCustomOptions(), $restored->getCustomOptions());
     }
 

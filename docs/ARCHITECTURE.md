@@ -306,6 +306,22 @@ $jsonString = AiClient::generateTextResult(
 )->toText();
 ```
 
+#### Transcribe speech using any suitable model
+
+```php
+$prompt = AiClient::prompt()
+    ->withFile($audioFile) // A File with an audio MIME type.
+    ->usingInputLanguage('en'); // Optional lowercase ISO 639-1 code for the spoken language.
+
+if ($prompt->isSupportedForSpeechToTextConversion()) {
+    $transcript = $prompt->convertSpeechToText();
+}
+```
+
+Use `convertSpeechToTextResult()` for the full result with text candidates. For automatic capability inference without an explicit model, `asOutputModalities(ModalityEnum::text())->generateResult()` selects speech-to-text conversion when the prompt contains audio. If no output modality is requested, automatic discovery still defaults to text generation. Use `generateTextResult()` explicitly to request general-purpose text generation with audio input.
+
+A provider must register a model with `CapabilityEnum::speechToTextConversion()` that implements `SpeechToTextConversionModelInterface`. Discovery matches `OptionEnum::inputMimeType()` against each distinct audio MIME type in the prompt (for example, `audio/mpeg`), alongside the existing modality options and, when set, `OptionEnum::inputLanguage()`.
+
 #### Generate an embedding using a specific model
 
 _Note: Embeddings use the dedicated `EmbeddingBuilder` (via `AiClient::input()`) rather than the `PromptBuilder`. Each input is embedded independently, producing one embedding vector per input._

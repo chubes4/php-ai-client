@@ -26,6 +26,7 @@ use WordPress\AiClient\Providers\Models\DTO\ModelRequirements;
 use WordPress\AiClient\Providers\Models\Enums\CapabilityEnum;
 use WordPress\AiClient\Providers\Models\ImageGeneration\Contracts\ImageGenerationModelInterface;
 use WordPress\AiClient\Providers\Models\SpeechGeneration\Contracts\SpeechGenerationModelInterface;
+use WordPress\AiClient\Providers\Models\SpeechToTextConversion\Contracts\SpeechToTextConversionModelInterface;
 use WordPress\AiClient\Providers\Models\TextGeneration\Contracts\TextGenerationModelInterface;
 use WordPress\AiClient\Providers\Models\TextToSpeechConversion\Contracts\TextToSpeechConversionModelInterface;
 use WordPress\AiClient\Providers\Models\VideoGeneration\Contracts\VideoGenerationModelInterface;
@@ -503,6 +504,21 @@ class PromptBuilder
     }
 
     /**
+     * Sets the language of the input audio for speech-to-text conversion.
+     *
+     * @since n.e.x.t
+     *
+     * @param string $language The lowercase ISO 639-1 language code.
+     * @return self The prompt builder instance.
+     * @throws InvalidArgumentException If the code is not in the two-letter ISO 639-1 format.
+     */
+    public function usingInputLanguage(string $language): self
+    {
+        $this->modelConfig->setInputLanguage($language);
+        return $this;
+    }
+
+    /**
      * Configures the prompt for JSON response output.
      *
      * @since 0.1.0
@@ -521,7 +537,49 @@ class PromptBuilder
 
 
     /**
-     * Infers the capability from configured output modalities.
+     * Checks whether any prompt message contains an audio file part.
+     *
+     * @since n.e.x.t
+     *
+     * @return bool True if the prompt contains audio, false otherwise.
+     */
+    private function hasAudioInput(): bool
+    {
+        foreach ($this->messages as $message) {
+            foreach ($message->getParts() as $part) {
+                $file = $part->getFile();
+                if ($file !== null && $file->isAudio()) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Infers the capability from the selected model or prompt modalities.
+     *
+     * @since n.e.x.t
+     *
+     * @return CapabilityEnum The inferred capability.
+     * @throws RuntimeException If the output modality is not supported.
+     */
+    private function inferCapability(): CapabilityEnum
+    {
+        $model = $this->modelResolver->getModel();
+        if ($model !== null) {
+            $capability = $this->inferCapabilityFromModelInterfaces($model);
+            if ($capability !== null) {
+                return $capability;
+            }
+        }
+
+        return $this->inferCapabilityFromOutputModalities();
+    }
+
+    /**
+     * Infers the capability from the prompt and configured output modalities.
      *
      * @since 0.1.0
      *
@@ -548,7 +606,7 @@ class PromptBuilder
         $outputModality = $outputModalities[0];
 
         if ($outputModality->isText()) {
-            return CapabilityEnum::textGeneration();
+            return $this->hasAudioInput() ? CapabilityEnum::speechToTextConversion() : CapabilityEnum::textGeneration();
         } elseif ($outputModality->isImage()) {
             return CapabilityEnum::imageGeneration();
         } elseif ($outputModality->isAudio()) {
@@ -573,7 +631,18 @@ class PromptBuilder
      */
     private function inferCapabilityFromModelInterfaces(ModelInterface $model): ?CapabilityEnum
     {
-        // Check model interfaces in order of preference
+        $outputModalities = $this->modelConfig->getOutputModalities();
+        if (
+            $model instanceof SpeechToTextConversionModelInterface
+            && $outputModalities !== null
+            && count($outputModalities) === 1
+            && $outputModalities[0]->isText()
+            && $this->hasAudioInput()
+        ) {
+            return CapabilityEnum::speechToTextConversion();
+        }
+
+        // Check model interfaces in order of preference.
         if ($model instanceof TextGenerationModelInterface) {
             return CapabilityEnum::textGeneration();
         }
@@ -585,6 +654,9 @@ class PromptBuilder
         }
         if ($model instanceof SpeechGenerationModelInterface) {
             return CapabilityEnum::speechGeneration();
+        }
+        if ($model instanceof SpeechToTextConversionModelInterface) {
+            return CapabilityEnum::speechToTextConversion();
         }
         if ($model instanceof VideoGenerationModelInterface) {
             return CapabilityEnum::videoGeneration();
@@ -604,21 +676,9 @@ class PromptBuilder
      */
     public function isSupported(?CapabilityEnum $capability = null): bool
     {
-        // If no intended capability provided, infer from output modalities
-        if ($capability === null) {
-            // First try to infer from a specific model if one is set
-            $model = $this->modelResolver->getModel();
-            if ($model !== null) {
-                $inferredCapability = $this->inferCapabilityFromModelInterfaces($model);
-                if ($inferredCapability !== null) {
-                    $capability = $inferredCapability;
-                }
-            }
-
-            // If still no capability, infer from output modalities
-            if ($capability === null) {
-                $capability = $this->inferCapabilityFromOutputModalities();
-            }
+        $capability = $capability ?? $this->inferCapability();
+        if ($capability->isSpeechToTextConversion() && !$this->hasAudioInput()) {
+            return false;
         }
 
         // Build requirements with the specified capability
@@ -661,6 +721,18 @@ class PromptBuilder
     public function isSupportedForTextToSpeechConversion(): bool
     {
         return $this->isSupported(CapabilityEnum::textToSpeechConversion());
+    }
+
+    /**
+     * Checks if the audio prompt is supported for speech-to-text conversion.
+     *
+     * @since n.e.x.t
+     *
+     * @return bool True if speech-to-text conversion is supported, false otherwise.
+     */
+    public function isSupportedForSpeechToTextConversion(): bool
+    {
+        return $this->isSupported(CapabilityEnum::speechToTextConversion());
     }
 
     /**
@@ -716,12 +788,12 @@ class PromptBuilder
      *
      * This is the primary execution method that generates a result (containing
      * potentially multiple candidates) based on the specified capability or
-     * the configured output modality.
+     * the selected model or prompt modalities.
      *
      * @since 0.1.0
      *
      * @param CapabilityEnum|null $capability Optional capability to use for generation.
-     *                                        If null, capability is inferred from output modality.
+     *                                        If null, capability is inferred from the model or prompt modalities.
      * @return GenerativeAiResult The generated result containing candidates.
      * @throws InvalidArgumentException If the prompt or model validation fails.
      * @throws RuntimeException If the model doesn't support the required capability.
@@ -730,20 +802,13 @@ class PromptBuilder
     {
         $this->validateMessages();
 
-        // If capability is not provided, infer it
-        if ($capability === null) {
-            // First try to infer from a specific model if one is set
-            $setModel = $this->modelResolver->getModel();
-            if ($setModel !== null) {
-                $inferredCapability = $this->inferCapabilityFromModelInterfaces($setModel);
-                if ($inferredCapability !== null) {
-                    $capability = $inferredCapability;
-                }
+        $capability = $capability ?? $this->inferCapability();
+        if ($capability->isSpeechToTextConversion()) {
+            if (!$this->hasAudioInput()) {
+                throw new InvalidArgumentException('Speech-to-text conversion requires an audio file in the prompt.');
             }
-
-            // If still no capability, infer from output modalities
-            if ($capability === null) {
-                $capability = $this->inferCapabilityFromOutputModalities();
+            if (empty($this->modelConfig->getOutputModalities())) {
+                $this->modelConfig->setOutputModalities([ModalityEnum::text()]);
             }
         }
 
@@ -815,6 +880,18 @@ class PromptBuilder
                 );
             }
             return $model->convertTextToSpeechResult($messages);
+        }
+
+        if ($capability->isSpeechToTextConversion()) {
+            if (!$model instanceof SpeechToTextConversionModelInterface) {
+                throw new RuntimeException(
+                    sprintf(
+                        'Model "%s" does not support speech-to-text conversion.',
+                        $model->metadata()->getId()
+                    )
+                );
+            }
+            return $model->convertSpeechToTextResult($messages);
         }
 
         if ($capability->isSpeechGeneration()) {
@@ -917,6 +994,34 @@ class PromptBuilder
 
         // Generate and return the result with text-to-speech conversion capability
         return $this->generateResult(CapabilityEnum::textToSpeechConversion());
+    }
+
+    /**
+     * Converts speech audio to text and returns the result.
+     *
+     * @since n.e.x.t
+     *
+     * @return GenerativeAiResult The conversion result containing text candidates.
+     * @throws InvalidArgumentException If the prompt or model validation fails.
+     * @throws RuntimeException If the model doesn't support speech-to-text conversion.
+     */
+    public function convertSpeechToTextResult(): GenerativeAiResult
+    {
+        return $this->generateResult(CapabilityEnum::speechToTextConversion());
+    }
+
+    /**
+     * Converts speech audio to text and returns the first transcription.
+     *
+     * @since n.e.x.t
+     *
+     * @return string The first transcription.
+     * @throws InvalidArgumentException If the prompt or model validation fails.
+     * @throws RuntimeException If conversion fails or the result contains no text.
+     */
+    public function convertSpeechToText(): string
+    {
+        return $this->convertSpeechToTextResult()->toText();
     }
 
     /**

@@ -36,6 +36,7 @@ class CapabilityEnumTest extends TestCase
             'TEXT_GENERATION' => 'text_generation',
             'IMAGE_GENERATION' => 'image_generation',
             'TEXT_TO_SPEECH_CONVERSION' => 'text_to_speech_conversion',
+            'SPEECH_TO_TEXT_CONVERSION' => 'speech_to_text_conversion',
             'SPEECH_GENERATION' => 'speech_generation',
             'MUSIC_GENERATION' => 'music_generation',
             'VIDEO_GENERATION' => 'video_generation',
@@ -58,6 +59,10 @@ class CapabilityEnumTest extends TestCase
         $imageGen = CapabilityEnum::imageGeneration();
         $this->assertTrue($imageGen->isImageGeneration());
         $this->assertFalse($imageGen->isTextToSpeechConversion());
+
+        $speechToText = CapabilityEnum::speechToTextConversion();
+        $this->assertTrue($speechToText->isSpeechToTextConversion());
+        $this->assertFalse($speechToText->isTextToSpeechConversion());
 
         $chatHistory = CapabilityEnum::chatHistory();
         $this->assertTrue($chatHistory->isChatHistory());

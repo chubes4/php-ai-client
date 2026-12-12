@@ -14,6 +14,7 @@ use WordPress\AiClient\Common\AbstractEnum;
  * @method static self textGeneration() Creates an instance for TEXT_GENERATION capability.
  * @method static self imageGeneration() Creates an instance for IMAGE_GENERATION capability.
  * @method static self textToSpeechConversion() Creates an instance for TEXT_TO_SPEECH_CONVERSION capability.
+ * @method static self speechToTextConversion() Creates an instance for SPEECH_TO_TEXT_CONVERSION capability.
  * @method static self speechGeneration() Creates an instance for SPEECH_GENERATION capability.
  * @method static self musicGeneration() Creates an instance for MUSIC_GENERATION capability.
  * @method static self videoGeneration() Creates an instance for VIDEO_GENERATION capability.
@@ -22,6 +23,7 @@ use WordPress\AiClient\Common\AbstractEnum;
  * @method bool isTextGeneration() Checks if the capability is TEXT_GENERATION.
  * @method bool isImageGeneration() Checks if the capability is IMAGE_GENERATION.
  * @method bool isTextToSpeechConversion() Checks if the capability is TEXT_TO_SPEECH_CONVERSION.
+ * @method bool isSpeechToTextConversion() Checks if the capability is SPEECH_TO_TEXT_CONVERSION.
  * @method bool isSpeechGeneration() Checks if the capability is SPEECH_GENERATION.
  * @method bool isMusicGeneration() Checks if the capability is MUSIC_GENERATION.
  * @method bool isVideoGeneration() Checks if the capability is VIDEO_GENERATION.
@@ -44,6 +46,13 @@ class CapabilityEnum extends AbstractEnum
      * Text to speech conversion capability.
      */
     public const TEXT_TO_SPEECH_CONVERSION = 'text_to_speech_conversion';
+
+    /**
+     * Speech to text conversion capability.
+     *
+     * @since n.e.x.t
+     */
+    public const SPEECH_TO_TEXT_CONVERSION = 'speech_to_text_conversion';
 
     /**
      * Speech generation capability.
