@@ -45,6 +45,7 @@ use WordPress\AiClient\Tools\DTO\WebSearch;
  *     outputMediaOrientation?: string,
  *     outputMediaAspectRatio?: string,
  *     outputSpeechVoice?: string,
+ *     inputLanguage?: string,
  *     dimensions?: int,
  *     customOptions?: array<string, mixed>
  * }
@@ -73,6 +74,14 @@ class ModelConfig extends AbstractDataTransferObject
     public const KEY_OUTPUT_MEDIA_ORIENTATION = 'outputMediaOrientation';
     public const KEY_OUTPUT_MEDIA_ASPECT_RATIO = 'outputMediaAspectRatio';
     public const KEY_OUTPUT_SPEECH_VOICE = 'outputSpeechVoice';
+
+    /**
+     * Configuration key for the language of the input audio.
+     *
+     * @since n.e.x.t
+     */
+    public const KEY_INPUT_LANGUAGE = 'inputLanguage';
+
     public const KEY_DIMENSIONS = 'dimensions';
     public const KEY_CUSTOM_OPTIONS = 'customOptions';
 
@@ -182,6 +191,13 @@ class ModelConfig extends AbstractDataTransferObject
      * @var string|null Output speech voice.
      */
     protected ?string $outputSpeechVoice = null;
+
+    /**
+     * @since n.e.x.t
+     *
+     * @var string|null ISO 639-1 language code for the input audio.
+     */
+    protected ?string $inputLanguage = null;
 
     /**
      * @var int|null Embedding vector dimensions.
@@ -779,6 +795,36 @@ class ModelConfig extends AbstractDataTransferObject
     }
 
     /**
+     * Sets the input audio language for speech-to-text conversion.
+     *
+     * @since n.e.x.t
+     *
+     * @param string $inputLanguage The lowercase ISO 639-1 language code.
+     * @return void
+     * @throws InvalidArgumentException If the code is not in the two-letter ISO 639-1 format.
+     */
+    public function setInputLanguage(string $inputLanguage): void
+    {
+        if (preg_match('/\A[a-z]{2}\z/', $inputLanguage) !== 1) {
+            throw new InvalidArgumentException('The input language must be a lowercase two-letter ISO 639-1 code.');
+        }
+
+        $this->inputLanguage = $inputLanguage;
+    }
+
+    /**
+     * Gets the input audio language for speech-to-text conversion.
+     *
+     * @since n.e.x.t
+     *
+     * @return string|null The ISO 639-1 language code, or null if unspecified.
+     */
+    public function getInputLanguage(): ?string
+    {
+        return $this->inputLanguage;
+    }
+
+    /**
      * Sets the embedding dimensions.
      *
      * @since 1.4.0
@@ -950,6 +996,11 @@ class ModelConfig extends AbstractDataTransferObject
                     'type' => 'string',
                     'description' => 'Output speech voice.',
                 ],
+                self::KEY_INPUT_LANGUAGE => [
+                    'type' => 'string',
+                    'pattern' => '^[a-z]{2}$',
+                    'description' => 'The lowercase ISO 639-1 language code for the input audio.',
+                ],
                 self::KEY_DIMENSIONS => [
                     'type' => 'integer',
                     'minimum' => 1,
@@ -1066,6 +1117,10 @@ class ModelConfig extends AbstractDataTransferObject
             $data[self::KEY_OUTPUT_SPEECH_VOICE] = $this->outputSpeechVoice;
         }
 
+        if ($this->inputLanguage !== null) {
+            $data[self::KEY_INPUT_LANGUAGE] = $this->inputLanguage;
+        }
+
         if ($this->dimensions !== null) {
             $data[self::KEY_DIMENSIONS] = $this->dimensions;
         }
@@ -1173,6 +1228,10 @@ class ModelConfig extends AbstractDataTransferObject
 
         if (isset($array[self::KEY_OUTPUT_SPEECH_VOICE])) {
             $config->setOutputSpeechVoice($array[self::KEY_OUTPUT_SPEECH_VOICE]);
+        }
+
+        if (isset($array[self::KEY_INPUT_LANGUAGE])) {
+            $config->setInputLanguage($array[self::KEY_INPUT_LANGUAGE]);
         }
 
         if (isset($array[self::KEY_DIMENSIONS])) {

@@ -33,8 +33,9 @@ class OptionEnumTest extends TestCase
     protected function getExpectedValues(): array
     {
         return [
-            // Explicitly defined constant (not in ModelConfig)
+            // Input options derived from the prompt.
             'INPUT_MODALITIES' => 'inputModalities',
+            'INPUT_MIME_TYPE' => 'inputMimeType',
 
             // Dynamically added from ModelConfig KEY_* constants
             'OUTPUT_MODALITIES' => 'outputModalities',
@@ -57,6 +58,7 @@ class OptionEnumTest extends TestCase
             'OUTPUT_MEDIA_ORIENTATION' => 'outputMediaOrientation',
             'OUTPUT_MEDIA_ASPECT_RATIO' => 'outputMediaAspectRatio',
             'OUTPUT_SPEECH_VOICE' => 'outputSpeechVoice',
+            'INPUT_LANGUAGE' => 'inputLanguage',
             'DIMENSIONS' => 'dimensions',
             'CUSTOM_OPTIONS' => 'customOptions',
         ];
@@ -72,6 +74,9 @@ class OptionEnumTest extends TestCase
         $inputModalities = OptionEnum::inputModalities();
         $this->assertTrue($inputModalities->isInputModalities());
         $this->assertFalse($inputModalities->isOutputModalities());
+
+        $this->assertTrue(OptionEnum::inputMimeType()->isInputMimeType());
+        $this->assertTrue(OptionEnum::inputLanguage()->isInputLanguage());
 
         $temperature = OptionEnum::temperature();
         $this->assertTrue($temperature->isTemperature());

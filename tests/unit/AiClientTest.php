@@ -9,12 +9,14 @@ use RuntimeException;
 use WordPress\AiClient\AiClient;
 use WordPress\AiClient\Builders\EmbeddingBuilder;
 use WordPress\AiClient\Common\Exception\InvalidArgumentException;
+use WordPress\AiClient\Files\DTO\File;
 use WordPress\AiClient\Messages\DTO\MessagePart;
 use WordPress\AiClient\Messages\DTO\UserMessage;
 use WordPress\AiClient\Providers\Contracts\ProviderAvailabilityInterface;
 use WordPress\AiClient\Providers\Models\DTO\ModelConfig;
 use WordPress\AiClient\Providers\ProviderRegistry;
 use WordPress\AiClient\Tests\mocks\MockProvider;
+use WordPress\AiClient\Tests\mocks\MockSpeechToTextConversionModel;
 use WordPress\AiClient\Tests\traits\MockModelCreationTrait;
 
 /**
@@ -637,6 +639,26 @@ class AiClientTest extends TestCase
         $this->expectExceptionMessage('No models found that support text_generation for this prompt.');
 
         AiClient::generateResult($prompt, $config, $this->createMockEmptyRegistry());
+    }
+
+    /**
+     * Tests explicit transcription and capability inference through the traditional API.
+     *
+     * @since n.e.x.t
+     *
+     * @return void
+     */
+    public function testConvertSpeechToTextResult(): void
+    {
+        $config = ModelConfig::fromArray([ModelConfig::KEY_INPUT_LANGUAGE => 'en']);
+        $model = new MockSpeechToTextConversionModel(MockSpeechToTextConversionModel::createMetadata(), $config);
+        $prompt = new MessagePart(File::fromBase64('UklGRg==', 'audio/mpeg'));
+        $registry = $this->createMock(ProviderRegistry::class);
+
+        $result = AiClient::convertSpeechToTextResult($prompt, $model, $registry);
+        $this->assertSame('A mock transcript.', $result->toText());
+        $this->assertSame('A mock transcript.', AiClient::generateResult($prompt, $model, $registry)->toText());
+        $this->assertSame('en', $model->getConfig()->getInputLanguage());
     }
 
     /**

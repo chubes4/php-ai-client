@@ -687,6 +687,46 @@ class ModelRequirementsTest extends TestCase
     }
 
     /**
+     * Tests that transcription requires support for each distinct audio MIME type and the configured language.
+     *
+     * @since n.e.x.t
+     *
+     * @return void
+     */
+    public function testFromPromptDataForSpeechToTextConversion(): void
+    {
+        $mp3 = new MessagePart(File::fromUrl('https://example.com/clip.mp3'));
+        $wav = new MessagePart(File::fromUrl('https://example.com/clip.wav'));
+        $messages = [new UserMessage([$mp3, $wav, $mp3])];
+        $config = new ModelConfig();
+        $config->setInputLanguage('en');
+        $capability = CapabilityEnum::speechToTextConversion();
+        $requirements = ModelRequirements::fromPromptData($capability, $messages, $config);
+        $options = [
+            new SupportedOption(OptionEnum::inputModalities(), [['audio']]),
+            new SupportedOption(OptionEnum::outputModalities(), [['text']]),
+            new SupportedOption(OptionEnum::inputLanguage(), ['en']),
+            new SupportedOption(OptionEnum::inputMimeType(), ['audio/mpeg']),
+        ];
+        $metadata = new ModelMetadata('mp3-only', 'MP3 Only', [$capability], $options);
+        $unmet = $requirements->getUnmetRequirements($metadata);
+
+        $this->assertSame([], $unmet['capabilities']);
+        $this->assertCount(1, $unmet['options']);
+        $this->assertSame(OptionEnum::inputMimeType(), $unmet['options'][0]->getName());
+        $this->assertSame('audio/wav', $unmet['options'][0]->getValue());
+
+        $options[3] = new SupportedOption(OptionEnum::inputMimeType(), ['audio/mpeg', 'audio/wav']);
+        $metadata = new ModelMetadata('multi-audio', 'Multi Audio', [$capability], $options);
+        $this->assertTrue($requirements->areMetBy($metadata));
+        $mimeRequirements = array_filter(
+            $requirements->getRequiredOptions(),
+            static fn(RequiredOption $option): bool => $option->getName()->isInputMimeType()
+        );
+        $this->assertCount(2, $mimeRequirements);
+    }
+
+    /**
      * Tests fromPromptData method with simple text generation.
      *
      * @return void

@@ -371,6 +371,28 @@ class AiClient
     }
 
     /**
+     * Converts speech audio to text using the traditional API approach.
+     *
+     * @since n.e.x.t
+     *
+     * @param Prompt $prompt The prompt containing an audio file part to transcribe.
+     * @param ModelInterface|ModelConfig|null $modelOrConfig A specific model, configuration for model discovery,
+     *                                                       or null for defaults.
+     * @param ProviderRegistry|null $registry A custom registry, or null to use the default.
+     * @return GenerativeAiResult The conversion result containing text candidates.
+     * @throws InvalidArgumentException If the prompt or model configuration is invalid or no suitable model is found.
+     * @throws RuntimeException If the model doesn't support speech-to-text conversion.
+     */
+    public static function convertSpeechToTextResult(
+        $prompt,
+        $modelOrConfig = null,
+        ?ProviderRegistry $registry = null
+    ): GenerativeAiResult {
+        self::validateModelOrConfigParameter($modelOrConfig);
+        return self::getConfiguredPromptBuilder($prompt, $modelOrConfig, $registry)->convertSpeechToTextResult();
+    }
+
+    /**
      * Generates speech using the traditional API approach.
      *
      * @since 0.1.0

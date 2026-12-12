@@ -177,6 +177,8 @@ class ModelRequirements extends AbstractDataTransferObject
         // Start with base capability
         $capabilities = [$capability];
         $inputModalities = [];
+        $inputMimeTypes = [];
+        $isSpeechToText = $capability->isSpeechToTextConversion();
 
         // Check if we have chat history (multiple messages)
         if (count($messages) > 1) {
@@ -190,6 +192,13 @@ class ModelRequirements extends AbstractDataTransferObject
                 $modality = self::inputModalityForPart($part);
                 if ($modality !== null) {
                     $inputModalities[] = $modality;
+                }
+
+                if ($isSpeechToText && $modality !== null && $modality->isAudio()) {
+                    $file = $part->getFile();
+                    if ($file !== null) {
+                        $inputMimeTypes[$file->getMimeType()] = true;
+                    }
                 }
 
                 // Check for function calls/responses (these might require special capabilities)
@@ -220,7 +229,18 @@ class ModelRequirements extends AbstractDataTransferObject
             );
         }
 
-        // Step 6: Return new ModelRequirements
+        if ($isSpeechToText && empty($modelConfig->getOutputModalities())) {
+            $requiredOptions = self::includeInRequiredOptions(
+                $requiredOptions,
+                new RequiredOption(OptionEnum::outputModalities(), [ModalityEnum::text()])
+            );
+        }
+
+        foreach (array_keys($inputMimeTypes) as $mimeType) {
+            $requiredOptions[] = new RequiredOption(OptionEnum::inputMimeType(), $mimeType);
+        }
+
+        // Return the requirements.
         return new self($capabilities, $requiredOptions);
     }
 
@@ -426,6 +446,10 @@ class ModelRequirements extends AbstractDataTransferObject
                 OptionEnum::outputMediaAspectRatio(),
                 $modelConfig->getOutputMediaAspectRatio()
             );
+        }
+
+        if ($modelConfig->getInputLanguage() !== null) {
+            $requiredOptions[] = new RequiredOption(OptionEnum::inputLanguage(), $modelConfig->getInputLanguage());
         }
 
         if ($modelConfig->getDimensions() !== null) {

@@ -36,6 +36,8 @@ use WordPress\AiClient\Results\DTO\Candidate;
 use WordPress\AiClient\Results\DTO\GenerativeAiResult;
 use WordPress\AiClient\Results\DTO\TokenUsage;
 use WordPress\AiClient\Results\Enums\FinishReasonEnum;
+use WordPress\AiClient\Tests\mocks\MockModel;
+use WordPress\AiClient\Tests\mocks\MockSpeechToTextConversionModel;
 use WordPress\AiClient\Tests\traits\MockModelCreationTrait;
 use WordPress\AiClient\Tools\DTO\FunctionDeclaration;
 use WordPress\AiClient\Tools\DTO\FunctionResponse;
@@ -1988,6 +1990,127 @@ class PromptBuilderTest extends TestCase
         $modalities = $config->getOutputModalities();
         $this->assertNotNull($modalities);
         $this->assertTrue($modalities[0]->isAudio());
+    }
+
+    /**
+     * Tests transcription with an explicitly selected model and language.
+     *
+     * @since n.e.x.t
+     *
+     * @return void
+     */
+    public function testConvertSpeechToText(): void
+    {
+        $model = new MockSpeechToTextConversionModel(
+            MockSpeechToTextConversionModel::createMetadata(),
+            new ModelConfig()
+        );
+        $builder = (new PromptBuilder($this->registry))
+            ->withFile(File::fromBase64('UklGRg==', 'audio/mpeg'))
+            ->usingModel($model)
+            ->usingInputLanguage('en');
+
+        $this->assertTrue($builder->isSupportedForSpeechToTextConversion());
+        $this->assertTrue($builder->isSupported());
+        $this->assertSame('A mock transcript.', $builder->convertSpeechToText());
+        $this->assertSame('mock-transcript', $builder->convertSpeechToTextResult()->getId());
+        $this->assertSame('mock-transcript', $builder->generateResult()->getId());
+        $this->assertSame('en', $model->getConfig()->getInputLanguage());
+        $this->assertSame([ModalityEnum::text()], $model->getConfig()->getOutputModalities());
+        $this->assertFalse($builder->usingInputLanguage('fr')->isSupportedForSpeechToTextConversion());
+    }
+
+    /**
+     * Tests that model discovery infers transcription for audio input with text output.
+     *
+     * @since n.e.x.t
+     *
+     * @return void
+     */
+    public function testGenerateResultInfersSpeechToTextConversion(): void
+    {
+        $metadata = MockSpeechToTextConversionModel::createMetadata();
+        $model = new MockSpeechToTextConversionModel($metadata, new ModelConfig());
+        $provider = $this->createTestProviderMetadata();
+        $this->registry->expects($this->exactly(2))
+            ->method('findModelsMetadataForSupport')
+            ->willReturnCallback(function (ModelRequirements $requirements) use ($metadata, $provider): array {
+                $this->assertSame([CapabilityEnum::speechToTextConversion()], $requirements->getRequiredCapabilities());
+                $this->assertTrue($requirements->areMetBy($metadata));
+                return [new ProviderModelsMetadata($provider, [$metadata])];
+            });
+        $this->registry->expects($this->once())
+            ->method('getProviderModel')
+            ->with($provider->getId(), $metadata->getId())
+            ->willReturn($model);
+
+        $builder = (new PromptBuilder($this->registry))
+            ->withFile(File::fromBase64('UklGRg==', 'audio/mpeg'))
+            ->asOutputModalities(ModalityEnum::text());
+
+        $this->assertTrue($builder->isSupported());
+        $this->assertSame('A mock transcript.', $builder->generateResult()->toText());
+    }
+
+    /**
+     * Tests that an audio file does not change the default or explicit text generation capability.
+     *
+     * @since n.e.x.t
+     *
+     * @return void
+     */
+    public function testAudioInputStillSupportsTextGeneration(): void
+    {
+        $this->registry->expects($this->exactly(2))
+            ->method('findModelsMetadataForSupport')
+            ->willReturnCallback(function (ModelRequirements $requirements): array {
+                $this->assertSame([CapabilityEnum::textGeneration()], $requirements->getRequiredCapabilities());
+                $metadata = $this->createTextModelMetadataWithInputSupport('multimodal-text');
+                $this->assertTrue($requirements->areMetBy($metadata));
+                return [new ProviderModelsMetadata($this->createTestProviderMetadata(), [$metadata])];
+            });
+
+        $builder = (new PromptBuilder($this->registry))
+            ->withFile(File::fromBase64('UklGRg==', 'audio/mpeg'));
+
+        $this->assertTrue($builder->isSupported());
+        $this->assertTrue($builder->asOutputModalities(ModalityEnum::text())->isSupportedForTextGeneration());
+    }
+
+    /**
+     * Tests that speech-to-text conversion requires an audio file.
+     *
+     * @since n.e.x.t
+     *
+     * @return void
+     */
+    public function testConvertSpeechToTextRequiresAudio(): void
+    {
+        $builder = new PromptBuilder($this->registry, 'Not audio');
+
+        $this->assertFalse($builder->isSupportedForSpeechToTextConversion());
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Speech-to-text conversion requires an audio file');
+        $builder->convertSpeechToTextResult();
+    }
+
+    /**
+     * Tests that speech-to-text dispatch requires the model interface.
+     *
+     * @since n.e.x.t
+     *
+     * @return void
+     */
+    public function testConvertSpeechToTextRequiresModelInterface(): void
+    {
+        $model = new MockModel(MockSpeechToTextConversionModel::createMetadata(), new ModelConfig());
+        $builder = (new PromptBuilder($this->registry))
+            ->withFile(File::fromBase64('UklGRg==', 'audio/mpeg'))
+            ->usingModel($model);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('does not support speech-to-text conversion');
+        $builder->convertSpeechToTextResult();
     }
 
     /**

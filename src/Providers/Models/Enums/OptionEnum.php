@@ -14,9 +14,11 @@ use WordPress\AiClient\Providers\Models\DTO\ModelConfig;
  * This enum dynamically includes all options from ModelConfig KEY_* constants
  * in addition to the explicitly defined constants below.
  *
- * Explicitly defined option (not in ModelConfig):
+ * Explicitly defined options derived from input:
  * @method static self inputModalities() Creates an instance for INPUT_MODALITIES option.
+ * @method static self inputMimeType() Creates an instance for INPUT_MIME_TYPE option.
  * @method bool isInputModalities() Checks if the option is INPUT_MODALITIES.
+ * @method bool isInputMimeType() Checks if the option is INPUT_MIME_TYPE.
  *
  * Dynamically loaded from ModelConfig KEY_* constants:
  * @method static self candidateCount() Creates an instance for CANDIDATE_COUNT option.
@@ -24,6 +26,7 @@ use WordPress\AiClient\Providers\Models\DTO\ModelConfig;
  * @method static self dimensions() Creates an instance for DIMENSIONS option.
  * @method static self frequencyPenalty() Creates an instance for FREQUENCY_PENALTY option.
  * @method static self functionDeclarations() Creates an instance for FUNCTION_DECLARATIONS option.
+ * @method static self inputLanguage() Creates an instance for INPUT_LANGUAGE option.
  * @method static self logprobs() Creates an instance for LOGPROBS option.
  * @method static self maxTokens() Creates an instance for MAX_TOKENS option.
  * @method static self outputFileType() Creates an instance for OUTPUT_FILE_TYPE option.
@@ -46,6 +49,7 @@ use WordPress\AiClient\Providers\Models\DTO\ModelConfig;
  * @method bool isDimensions() Checks if the option is DIMENSIONS.
  * @method bool isFrequencyPenalty() Checks if the option is FREQUENCY_PENALTY.
  * @method bool isFunctionDeclarations() Checks if the option is FUNCTION_DECLARATIONS.
+ * @method bool isInputLanguage() Checks if the option is INPUT_LANGUAGE.
  * @method bool isLogprobs() Checks if the option is LOGPROBS.
  * @method bool isMaxTokens() Checks if the option is MAX_TOKENS.
  * @method bool isOutputFileType() Checks if the option is OUTPUT_FILE_TYPE.
@@ -75,6 +79,13 @@ class OptionEnum extends AbstractEnum
      * not configured directly.
      */
     public const INPUT_MODALITIES = 'input_modalities';
+
+    /**
+     * Input MIME type option, derived from the input file rather than configured directly.
+     *
+     * @since n.e.x.t
+     */
+    public const INPUT_MIME_TYPE = 'inputMimeType';
 
     /**
      * Determines the class enumerations by reflecting on class constants.
